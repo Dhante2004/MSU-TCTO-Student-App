@@ -1,0 +1,6 @@
+{
+  "name": "MSU-TCTO Student App",
+  "description": "Offline-capable student fee clearance, QR identification pass, organization cash collection, and OSR oversight platform for Mindanao State University–Tawi-Tawi College of Technology and Oceanography.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

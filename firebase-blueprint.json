@@ -1,0 +1,340 @@
+{
+  "entities": {
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Authorized Office of Student Relations (OSR) administrator account.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "grantedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "fullName", "title", "grantedByUid", "createdAt"]
+    },
+    "AcademicTerm": {
+      "title": "AcademicTerm",
+      "description": "Official university academic term and enrollment period managed by OSR.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "minLength": 3, "maxLength": 32 },
+        "name": { "type": "string", "minLength": 4, "maxLength": 120 },
+        "status": { "type": "string", "enum": ["upcoming", "active", "closed"] },
+        "enrollmentStart": { "type": "string", "minLength": 8, "maxLength": 32 },
+        "enrollmentEnd": { "type": "string", "minLength": 8, "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "code", "name", "status", "enrollmentStart", "enrollmentEnd", "createdAt", "updatedAt"]
+    },
+    "StudentPublicProfile": {
+      "title": "StudentPublicProfile",
+      "description": "Non-PII student profile linked to Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentId": { "type": "string", "minLength": 4, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "college": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "program": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "yearLevel": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "qrPassCode": { "type": "string", "minLength": 8, "maxLength": 180 },
+        "enrollmentStatus": { "type": "string", "enum": ["enrolled", "pending", "graduated"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "studentId", "fullName", "college", "program", "yearLevel", "qrPassCode", "enrollmentStatus", "createdAt", "updatedAt"]
+    },
+    "StudentPrivateInfo": {
+      "title": "StudentPrivateInfo",
+      "description": "Isolated PII record for a student (email, contact number, home address).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "phone": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "address": { "type": "string", "minLength": 2, "maxLength": 240 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "phone", "address", "updatedAt"]
+    },
+    "RosterStudent": {
+      "title": "RosterStudent",
+      "description": "Preloaded non-PII campus roster entry used by authorized collection counters for QR verification.",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string", "minLength": 4, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "college": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "program": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "yearLevel": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "qrPassCode": { "type": "string", "minLength": 8, "maxLength": 180 },
+        "enrollmentStatus": { "type": "string", "enum": ["enrolled", "pending", "graduated"] },
+        "isCollectionActive": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentId", "studentUid", "fullName", "college", "program", "yearLevel", "qrPassCode", "enrollmentStatus", "isCollectionActive", "updatedAt"]
+    },
+    "Organization": {
+      "title": "Organization",
+      "description": "Student organization account managed and approved by OSR.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "minLength": 2, "maxLength": 24 },
+        "name": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "category": { "type": "string", "enum": ["university_wide", "college_council", "academic_society", "special_interest"] },
+        "collegeScope": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "description": { "type": "string", "minLength": 4, "maxLength": 500 },
+        "contactEmail": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "status": { "type": "string", "enum": ["pending_approval", "approved", "suspended", "rejected"] },
+        "applicantUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "officerUids": { "type": "array" },
+        "approvedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "code", "name", "category", "collegeScope", "description", "contactEmail", "status", "applicantUid", "officerUids", "createdAt", "updatedAt"]
+    },
+    "OrganizationMember": {
+      "title": "OrganizationMember",
+      "description": "Authorized officer or collector belonging to a student organization with granular permissions.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orgId": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "roleTitle": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "status": { "type": "string", "enum": ["active", "revoked"] },
+        "permissions": { "type": "object" },
+        "orgAdminUids": { "type": "array" },
+        "grantedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "orgId", "fullName", "roleTitle", "status", "permissions", "orgAdminUids", "grantedByUid", "createdAt", "updatedAt"]
+    },
+    "FeeAssessment": {
+      "title": "FeeAssessment",
+      "description": "Officially authorized fee assessment configured by OSR.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "termId": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "orgId": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "orgName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "title": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "category": { "type": "string", "enum": ["tuition_misc", "org_dues", "event_fee", "lab_fee"] },
+        "amountCentavos": { "type": "integer" },
+        "isMandatory": { "type": "boolean" },
+        "targetCollege": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "osrAuthorizationCode": { "type": "string", "minLength": 4, "maxLength": 64 },
+        "status": { "type": "string", "enum": ["authorized", "archived"] },
+        "authorizedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "termId", "orgId", "orgName", "title", "category", "amountCentavos", "isMandatory", "targetCollege", "osrAuthorizationCode", "status", "authorizedByUid", "createdAt", "updatedAt"]
+    },
+    "StudentClearance": {
+      "title": "StudentClearance",
+      "description": "Authoritative per-fee payment clearance record for a student in an academic term.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "termId": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "studentId": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "studentUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "orgId": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "feeId": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "amountCentavos": { "type": "integer" },
+        "status": { "type": "string", "enum": ["UNPAID", "PAID", "NEEDS REVIEW"] },
+        "txId": { "type": "string", "maxLength": 128 },
+        "idempotencyKey": { "type": "string", "maxLength": 128 },
+        "orgViewerUids": { "type": "array" },
+        "paidAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "termId", "studentId", "studentUid", "orgId", "feeId", "amountCentavos", "status", "txId", "idempotencyKey", "orgViewerUids", "updatedAt"]
+    },
+    "PaymentTransaction": {
+      "title": "PaymentTransaction",
+      "description": "Physical cash payment record validated by the authoritative database.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "idempotencyKey": { "type": "string", "minLength": 6, "maxLength": 128 },
+        "termId": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "studentUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "studentId": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "studentName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "orgId": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "orgName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "feeId": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "feeTitle": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "amountCentavos": { "type": "integer" },
+        "paymentMethod": { "type": "string", "enum": ["PHYSICAL_CASH"] },
+        "status": { "type": "string", "enum": ["PAID", "NEEDS REVIEW", "REVERSED"] },
+        "collectedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "collectedByName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "orgViewerUids": { "type": "array" },
+        "deviceId": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "recordedOffline": { "type": "boolean" },
+        "clientRecordedAt": { "type": "string", "minLength": 8, "maxLength": 64 },
+        "conflictId": { "type": "string", "maxLength": 128 },
+        "reversalReason": { "type": "string", "maxLength": 240 },
+        "reversedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "idempotencyKey", "termId", "studentUid", "studentId", "studentName", "orgId", "orgName", "feeId", "feeTitle", "amountCentavos", "paymentMethod", "status", "collectedByUid", "collectedByName", "orgViewerUids", "deviceId", "recordedOffline", "clientRecordedAt", "createdAt", "updatedAt"]
+    },
+    "TransactionConflict": {
+      "title": "TransactionConflict",
+      "description": "Synchronization conflict requiring OSR verification and resolution.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "txId": { "type": "string", "minLength": 4, "maxLength": 128 },
+        "existingTxId": { "type": "string", "minLength": 4, "maxLength": 128 },
+        "clearanceId": { "type": "string", "minLength": 4, "maxLength": 128 },
+        "termId": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "orgId": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "studentId": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "studentName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "feeId": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "feeTitle": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "amountCentavos": { "type": "integer" },
+        "reason": { "type": "string", "enum": ["DUPLICATE_OFFLINE_PAYMENT", "AMOUNT_MISMATCH", "UNAUTHORIZED_FEE"] },
+        "status": { "type": "string", "enum": ["OPEN", "RESOLVED_KEPT_FIRST", "RESOLVED_REVERSED_DUPLICATE"] },
+        "orgViewerUids": { "type": "array" },
+        "resolutionNote": { "type": "string", "maxLength": 240 },
+        "resolvedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "txId", "existingTxId", "clearanceId", "termId", "orgId", "studentId", "studentName", "feeId", "feeTitle", "amountCentavos", "reason", "status", "orgViewerUids", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable administrative and financial audit trail.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorEmail": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "actorRole": { "type": "string", "enum": ["OSR", "ORG_OFFICER", "STUDENT"] },
+        "action": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "targetCollection": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "summary": { "type": "string", "minLength": 4, "maxLength": 320 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "actorUid", "actorEmail", "actorRole", "action", "targetCollection", "targetId", "summary", "createdAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Official university OSR or approved student organization announcements.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orgId": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "orgName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "title": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "body": { "type": "string", "minLength": 5, "maxLength": 1000 },
+        "category": { "type": "string", "enum": ["enrollment", "clearance", "organization", "general"] },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "isPinned": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "orgId", "orgName", "title", "body", "category", "authorUid", "authorName", "isPinned", "createdAt", "updatedAt"]
+    },
+    "StudentFeedback": {
+      "title": "StudentFeedback",
+      "description": "Student feedback or payment inquiry routed to an organization or OSR.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "studentId": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "studentName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "orgId": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "orgName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "subject": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "message": { "type": "string", "minLength": 5, "maxLength": 1000 },
+        "category": { "type": "string", "enum": ["payment_inquiry", "org_service", "technical", "suggestion"] },
+        "status": { "type": "string", "enum": ["open", "in_review", "resolved"] },
+        "orgViewerUids": { "type": "array" },
+        "response": { "type": "string", "maxLength": 800 },
+        "respondedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "studentUid", "studentId", "studentName", "orgId", "orgName", "subject", "message", "category", "status", "orgViewerUids", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "Authorized OSR administrator records."
+    },
+    "/academicTerms/{termId}": {
+      "schema": { "$ref": "#/entities/AcademicTerm" },
+      "description": "Academic terms managed by OSR."
+    },
+    "/students/{uid}": {
+      "schema": { "$ref": "#/entities/StudentPublicProfile" },
+      "description": "Student public academic profiles."
+    },
+    "/students/{uid}/private/info": {
+      "schema": { "$ref": "#/entities/StudentPrivateInfo" },
+      "description": "Strict PII isolation subdocument for student email, phone, and address."
+    },
+    "/studentRoster/{studentId}": {
+      "schema": { "$ref": "#/entities/RosterStudent" },
+      "description": "Non-PII preloaded roster for authorized organization QR identification."
+    },
+    "/organizations/{orgId}": {
+      "schema": { "$ref": "#/entities/Organization" },
+      "description": "Student organization profiles and approval states."
+    },
+    "/organizations/{orgId}/members/{memberUid}": {
+      "schema": { "$ref": "#/entities/OrganizationMember" },
+      "description": "Authorized organization officers and collectors with granular permissions."
+    },
+    "/feeAssessments/{feeId}": {
+      "schema": { "$ref": "#/entities/FeeAssessment" },
+      "description": "OSR-authorized fee assessments."
+    },
+    "/studentClearances/{clearanceId}": {
+      "schema": { "$ref": "#/entities/StudentClearance" },
+      "description": "Authoritative per-student per-fee clearance status."
+    },
+    "/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/PaymentTransaction" },
+      "description": "Immutable physical cash transaction ledger."
+    },
+    "/transactionConflicts/{conflictId}": {
+      "schema": { "$ref": "#/entities/TransactionConflict" },
+      "description": "Offline sync conflict queue for OSR resolution."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable security and financial audit trail."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Official OSR and organization announcements."
+    },
+    "/feedback/{feedbackId}": {
+      "schema": { "$ref": "#/entities/StudentFeedback" },
+      "description": "Student feedback and inquiries."
+    }
+  }
+}

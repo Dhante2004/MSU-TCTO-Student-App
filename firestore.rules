@@ -1,0 +1,478 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Reusable Hardened Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isSuperAdminEmail() {
+      return isVerifiedUser() && request.auth.token.email == 'dainghazrazeesadhan@gmail.com';
+    }
+
+    function isAdmin() {
+      return isSuperAdminEmail() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(uid) {
+      return isVerifiedUser() && request.auth.uid == uid;
+    }
+
+    function isOrgApproved(orgId) {
+      return exists(/databases/$(database)/documents/organizations/$(orgId)) &&
+        get(/databases/$(database)/documents/organizations/$(orgId)).data.status == 'approved';
+    }
+
+    function isOrgActiveMember(orgId) {
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data.status == 'active';
+    }
+
+    function hasOrgPermission(orgId, permKey) {
+      return isOrgApproved(orgId) &&
+        isOrgActiveMember(orgId) &&
+        get(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data.permissions[permKey] == true;
+    }
+
+    function isStringBounded(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isBoundedUidList(arr, maxSize) {
+      return arr is list && arr.size() <= maxSize && (arr.size() == 0 || arr[0] is string);
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidAdminRole(data) {
+      return data.keys().hasAll(['uid', 'email', 'fullName', 'title', 'grantedByUid', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'fullName', 'title', 'grantedByUid', 'createdAt']) &&
+        isValidId(data.uid) &&
+        isStringBounded(data.email, 3, 160) &&
+        isStringBounded(data.fullName, 2, 120) &&
+        isStringBounded(data.title, 2, 80) &&
+        isStringBounded(data.grantedByUid, 1, 128) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAcademicTerm(data) {
+      return data.keys().hasAll(['id', 'code', 'name', 'status', 'enrollmentStart', 'enrollmentEnd', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'code', 'name', 'status', 'enrollmentStart', 'enrollmentEnd', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isStringBounded(data.code, 3, 32) &&
+        isStringBounded(data.name, 4, 120) &&
+        data.status in ['upcoming', 'active', 'closed'] &&
+        isStringBounded(data.enrollmentStart, 8, 32) &&
+        isStringBounded(data.enrollmentEnd, 8, 32) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStudentPublic(data, expectedUid) {
+      return data.keys().hasAll(['uid', 'studentId', 'fullName', 'college', 'program', 'yearLevel', 'qrPassCode', 'enrollmentStatus', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'studentId', 'fullName', 'college', 'program', 'yearLevel', 'qrPassCode', 'enrollmentStatus', 'createdAt', 'updatedAt']) &&
+        data.uid == expectedUid &&
+        isValidId(data.studentId) &&
+        isStringBounded(data.fullName, 2, 120) &&
+        isStringBounded(data.college, 2, 120) &&
+        isStringBounded(data.program, 2, 120) &&
+        isStringBounded(data.yearLevel, 1, 32) &&
+        isStringBounded(data.qrPassCode, 8, 180) &&
+        data.enrollmentStatus in ['enrolled', 'pending', 'graduated'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStudentPrivate(data, expectedUid) {
+      return data.keys().hasAll(['uid', 'email', 'phone', 'address', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'phone', 'address', 'updatedAt']) &&
+        data.uid == expectedUid &&
+        isStringBounded(data.email, 3, 160) &&
+        isStringBounded(data.phone, 4, 32) &&
+        isStringBounded(data.address, 2, 240) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRosterStudent(data) {
+      return data.keys().hasAll(['studentId', 'studentUid', 'fullName', 'college', 'program', 'yearLevel', 'qrPassCode', 'enrollmentStatus', 'isCollectionActive', 'updatedAt']) &&
+        data.keys().hasOnly(['studentId', 'studentUid', 'fullName', 'college', 'program', 'yearLevel', 'qrPassCode', 'enrollmentStatus', 'isCollectionActive', 'updatedAt']) &&
+        isValidId(data.studentId) &&
+        isStringBounded(data.studentUid, 1, 128) &&
+        isStringBounded(data.fullName, 2, 120) &&
+        isStringBounded(data.college, 2, 120) &&
+        isStringBounded(data.program, 2, 120) &&
+        isStringBounded(data.yearLevel, 1, 32) &&
+        isStringBounded(data.qrPassCode, 8, 180) &&
+        data.enrollmentStatus in ['enrolled', 'pending', 'graduated'] &&
+        data.isCollectionActive is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOrganization(data) {
+      return data.keys().hasAll(['id', 'code', 'name', 'category', 'collegeScope', 'description', 'contactEmail', 'status', 'applicantUid', 'officerUids', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'code', 'name', 'category', 'collegeScope', 'description', 'contactEmail', 'status', 'applicantUid', 'officerUids', 'approvedByUid', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isStringBounded(data.code, 2, 24) &&
+        isStringBounded(data.name, 3, 120) &&
+        data.category in ['university_wide', 'college_council', 'academic_society', 'special_interest'] &&
+        isStringBounded(data.collegeScope, 2, 120) &&
+        isStringBounded(data.description, 4, 500) &&
+        isStringBounded(data.contactEmail, 3, 160) &&
+        data.status in ['pending_approval', 'approved', 'suspended', 'rejected'] &&
+        isStringBounded(data.applicantUid, 1, 128) &&
+        isBoundedUidList(data.officerUids, 25) &&
+        (!('approvedByUid' in data) || isStringBounded(data.approvedByUid, 0, 128)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOrgMember(data, orgId, memberUid) {
+      return data.keys().hasAll(['uid', 'orgId', 'fullName', 'roleTitle', 'status', 'permissions', 'orgAdminUids', 'grantedByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'orgId', 'fullName', 'roleTitle', 'status', 'permissions', 'orgAdminUids', 'grantedByUid', 'createdAt', 'updatedAt']) &&
+        data.uid == memberUid &&
+        data.orgId == orgId &&
+        isStringBounded(data.fullName, 2, 120) &&
+        isStringBounded(data.roleTitle, 2, 80) &&
+        data.status in ['active', 'revoked'] &&
+        data.permissions is map &&
+        data.permissions.keys().hasAll(['canScanQr', 'canRecordCash', 'canSyncTransactions', 'canManageMembers', 'canExportReports', 'canPostAnnouncements', 'canManageFeedback', 'canManageProfile']) &&
+        data.permissions.keys().hasOnly(['canScanQr', 'canRecordCash', 'canSyncTransactions', 'canManageMembers', 'canExportReports', 'canPostAnnouncements', 'canManageFeedback', 'canManageProfile']) &&
+        data.permissions.canScanQr is bool &&
+        data.permissions.canRecordCash is bool &&
+        data.permissions.canSyncTransactions is bool &&
+        data.permissions.canManageMembers is bool &&
+        data.permissions.canExportReports is bool &&
+        data.permissions.canPostAnnouncements is bool &&
+        data.permissions.canManageFeedback is bool &&
+        data.permissions.canManageProfile is bool &&
+        isBoundedUidList(data.orgAdminUids, 10) &&
+        isStringBounded(data.grantedByUid, 1, 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFeeAssessment(data) {
+      return data.keys().hasAll(['id', 'termId', 'orgId', 'orgName', 'title', 'category', 'amountCentavos', 'isMandatory', 'targetCollege', 'osrAuthorizationCode', 'status', 'authorizedByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'termId', 'orgId', 'orgName', 'title', 'category', 'amountCentavos', 'isMandatory', 'targetCollege', 'osrAuthorizationCode', 'status', 'authorizedByUid', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.termId) &&
+        isValidId(data.orgId) &&
+        isStringBounded(data.orgName, 2, 120) &&
+        isStringBounded(data.title, 3, 120) &&
+        data.category in ['tuition_misc', 'org_dues', 'event_fee', 'lab_fee'] &&
+        data.amountCentavos is int && data.amountCentavos > 0 && data.amountCentavos <= 10000000 &&
+        data.isMandatory is bool &&
+        isStringBounded(data.targetCollege, 2, 120) &&
+        isStringBounded(data.osrAuthorizationCode, 4, 64) &&
+        data.status in ['authorized', 'archived'] &&
+        isStringBounded(data.authorizedByUid, 1, 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStudentClearance(data) {
+      return data.keys().hasAll(['id', 'termId', 'studentId', 'studentUid', 'orgId', 'feeId', 'amountCentavos', 'status', 'txId', 'idempotencyKey', 'orgViewerUids', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'termId', 'studentId', 'studentUid', 'orgId', 'feeId', 'amountCentavos', 'status', 'txId', 'idempotencyKey', 'orgViewerUids', 'paidAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.termId) &&
+        isValidId(data.studentId) &&
+        isStringBounded(data.studentUid, 1, 128) &&
+        isValidId(data.orgId) &&
+        isValidId(data.feeId) &&
+        data.amountCentavos is int && data.amountCentavos > 0 && data.amountCentavos <= 10000000 &&
+        data.status in ['UNPAID', 'PAID', 'NEEDS REVIEW'] &&
+        isStringBounded(data.txId, 0, 128) &&
+        isStringBounded(data.idempotencyKey, 0, 128) &&
+        isBoundedUidList(data.orgViewerUids, 25) &&
+        (!('paidAt' in data) || isStringBounded(data.paidAt, 0, 64)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data) {
+      return data.keys().hasAll(['id', 'idempotencyKey', 'termId', 'studentUid', 'studentId', 'studentName', 'orgId', 'orgName', 'feeId', 'feeTitle', 'amountCentavos', 'paymentMethod', 'status', 'collectedByUid', 'collectedByName', 'orgViewerUids', 'deviceId', 'recordedOffline', 'clientRecordedAt', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'idempotencyKey', 'termId', 'studentUid', 'studentId', 'studentName', 'orgId', 'orgName', 'feeId', 'feeTitle', 'amountCentavos', 'paymentMethod', 'status', 'collectedByUid', 'collectedByName', 'orgViewerUids', 'deviceId', 'recordedOffline', 'clientRecordedAt', 'conflictId', 'reversalReason', 'reversedByUid', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isStringBounded(data.idempotencyKey, 6, 128) &&
+        isValidId(data.termId) &&
+        isStringBounded(data.studentUid, 1, 128) &&
+        isValidId(data.studentId) &&
+        isStringBounded(data.studentName, 2, 120) &&
+        isValidId(data.orgId) &&
+        isStringBounded(data.orgName, 2, 120) &&
+        isValidId(data.feeId) &&
+        isStringBounded(data.feeTitle, 2, 120) &&
+        data.amountCentavos is int && data.amountCentavos > 0 && data.amountCentavos <= 10000000 &&
+        data.paymentMethod == 'PHYSICAL_CASH' &&
+        data.status in ['PAID', 'NEEDS REVIEW', 'REVERSED'] &&
+        isStringBounded(data.collectedByUid, 1, 128) &&
+        isStringBounded(data.collectedByName, 2, 120) &&
+        isBoundedUidList(data.orgViewerUids, 25) &&
+        isStringBounded(data.deviceId, 2, 64) &&
+        data.recordedOffline is bool &&
+        isStringBounded(data.clientRecordedAt, 8, 64) &&
+        (!('conflictId' in data) || isStringBounded(data.conflictId, 0, 128)) &&
+        (!('reversalReason' in data) || isStringBounded(data.reversalReason, 0, 240)) &&
+        (!('reversedByUid' in data) || isStringBounded(data.reversedByUid, 0, 128)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidConflict(data) {
+      return data.keys().hasAll(['id', 'txId', 'existingTxId', 'clearanceId', 'termId', 'orgId', 'studentId', 'studentName', 'feeId', 'feeTitle', 'amountCentavos', 'reason', 'status', 'orgViewerUids', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'txId', 'existingTxId', 'clearanceId', 'termId', 'orgId', 'studentId', 'studentName', 'feeId', 'feeTitle', 'amountCentavos', 'reason', 'status', 'orgViewerUids', 'resolutionNote', 'resolvedByUid', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.txId) &&
+        isValidId(data.existingTxId) &&
+        isValidId(data.clearanceId) &&
+        isValidId(data.termId) &&
+        isValidId(data.orgId) &&
+        isValidId(data.studentId) &&
+        isStringBounded(data.studentName, 2, 120) &&
+        isValidId(data.feeId) &&
+        isStringBounded(data.feeTitle, 2, 120) &&
+        data.amountCentavos is int && data.amountCentavos > 0 && data.amountCentavos <= 10000000 &&
+        data.reason in ['DUPLICATE_OFFLINE_PAYMENT', 'AMOUNT_MISMATCH', 'UNAUTHORIZED_FEE'] &&
+        data.status in ['OPEN', 'RESOLVED_KEPT_FIRST', 'RESOLVED_REVERSED_DUPLICATE'] &&
+        isBoundedUidList(data.orgViewerUids, 25) &&
+        (!('resolutionNote' in data) || isStringBounded(data.resolutionNote, 0, 240)) &&
+        (!('resolvedByUid' in data) || isStringBounded(data.resolvedByUid, 0, 128)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['id', 'actorUid', 'actorEmail', 'actorRole', 'action', 'targetCollection', 'targetId', 'summary', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'actorUid', 'actorEmail', 'actorRole', 'action', 'targetCollection', 'targetId', 'summary', 'createdAt']) &&
+        isValidId(data.id) &&
+        data.actorUid == request.auth.uid &&
+        isStringBounded(data.actorEmail, 3, 160) &&
+        data.actorRole in ['OSR', 'ORG_OFFICER', 'STUDENT'] &&
+        isStringBounded(data.action, 2, 80) &&
+        isStringBounded(data.targetCollection, 2, 64) &&
+        isStringBounded(data.targetId, 1, 128) &&
+        isStringBounded(data.summary, 4, 320) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.keys().hasAll(['id', 'orgId', 'orgName', 'title', 'body', 'category', 'authorUid', 'authorName', 'isPinned', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'orgId', 'orgName', 'title', 'body', 'category', 'authorUid', 'authorName', 'isPinned', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.orgId) &&
+        isStringBounded(data.orgName, 2, 120) &&
+        isStringBounded(data.title, 3, 140) &&
+        isStringBounded(data.body, 5, 1000) &&
+        data.category in ['enrollment', 'clearance', 'organization', 'general'] &&
+        isStringBounded(data.authorUid, 1, 128) &&
+        isStringBounded(data.authorName, 2, 120) &&
+        data.isPinned is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFeedback(data) {
+      return data.keys().hasAll(['id', 'studentUid', 'studentId', 'studentName', 'orgId', 'orgName', 'subject', 'message', 'category', 'status', 'orgViewerUids', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'studentUid', 'studentId', 'studentName', 'orgId', 'orgName', 'subject', 'message', 'category', 'status', 'orgViewerUids', 'response', 'respondedByUid', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isStringBounded(data.studentUid, 1, 128) &&
+        isValidId(data.studentId) &&
+        isStringBounded(data.studentName, 2, 120) &&
+        isValidId(data.orgId) &&
+        isStringBounded(data.orgName, 2, 120) &&
+        isStringBounded(data.subject, 3, 140) &&
+        isStringBounded(data.message, 5, 1000) &&
+        data.category in ['payment_inquiry', 'org_service', 'technical', 'suggestion'] &&
+        data.status in ['open', 'in_review', 'resolved'] &&
+        isBoundedUidList(data.orgViewerUids, 25) &&
+        (!('response' in data) || isStringBounded(data.response, 0, 800)) &&
+        (!('respondedByUid' in data) || isStringBounded(data.respondedByUid, 0, 128)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // 4. Connection Test Document (read-only health check)
+    match /test/connection {
+      allow get: if isSignedIn();
+    }
+
+    // 5. Collection Match Blocks
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isSuperAdminEmail() || (isVerifiedUser() && resource.data.uid == request.auth.uid);
+      allow create: if isValidId(uid) && isAdmin() && isValidAdminRole(incoming()) && incoming().createdAt == request.time;
+      allow update: if isValidId(uid) && isAdmin() && isValidAdminRole(incoming()) && incoming().createdAt == existing().createdAt && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'fullName', 'title', 'grantedByUid']);
+      allow delete: if isValidId(uid) && isSuperAdminEmail();
+    }
+
+    match /academicTerms/{termId} {
+      allow get: if isValidId(termId) && isVerifiedUser();
+      allow list: if isVerifiedUser() && (resource.data.status in ['upcoming', 'active', 'closed']);
+      allow create: if isValidId(termId) && isAdmin() && isValidAcademicTerm(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(termId) && isAdmin() && isValidAcademicTerm(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'status', 'enrollmentStart', 'enrollmentEnd', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /students/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isSuperAdminEmail() || (isVerifiedUser() && resource.data.uid == request.auth.uid);
+      allow create: if isValidId(uid) && (isOwner(uid) || isAdmin()) && isValidStudentPublic(incoming(), uid) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(uid) && isValidStudentPublic(incoming(), uid) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
+        (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['studentId', 'fullName', 'college', 'program', 'yearLevel', 'qrPassCode', 'enrollmentStatus', 'updatedAt'])) ||
+        (isOwner(uid) && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'college', 'program', 'yearLevel', 'updatedAt']))
+      );
+      allow delete: if false;
+
+      // Strict PII Isolation Subdocument
+      match /private/info {
+        allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+        allow list: if false;
+        allow create: if isValidId(uid) && (isOwner(uid) || isAdmin()) && isValidStudentPrivate(incoming(), uid) && incoming().updatedAt == request.time;
+        allow update: if isValidId(uid) && (isOwner(uid) || isAdmin()) && isValidStudentPrivate(incoming(), uid) && incoming().updatedAt == request.time && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phone', 'address', 'updatedAt']);
+        allow delete: if false;
+      }
+    }
+
+    match /studentRoster/{studentId} {
+      allow get: if isValidId(studentId) && isVerifiedUser();
+      allow list: if isVerifiedUser() && (resource.data.isCollectionActive == true || resource.data.studentUid == request.auth.uid || isSuperAdminEmail());
+      allow create: if isValidId(studentId) && (isAdmin() || (isVerifiedUser() && incoming().studentUid == request.auth.uid)) && isValidRosterStudent(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isValidId(studentId) && isValidRosterStudent(incoming()) && incoming().updatedAt == request.time && (
+        (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['studentUid', 'fullName', 'college', 'program', 'yearLevel', 'qrPassCode', 'enrollmentStatus', 'isCollectionActive', 'updatedAt'])) ||
+        (isVerifiedUser() && existing().studentUid == request.auth.uid && incoming().studentUid == existing().studentUid && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'college', 'program', 'yearLevel', 'updatedAt']))
+      );
+      allow delete: if false;
+    }
+
+    match /organizations/{orgId} {
+      allow get: if isValidId(orgId) && isVerifiedUser() && (existing().status == 'approved' || existing().applicantUid == request.auth.uid || request.auth.uid in existing().officerUids || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.status == 'approved' || resource.data.applicantUid == request.auth.uid || request.auth.uid in resource.data.officerUids || isSuperAdminEmail());
+      allow create: if isValidId(orgId) && isVerifiedUser() && isValidOrganization(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time && (
+        isAdmin() ||
+        (incoming().applicantUid == request.auth.uid && incoming().status == 'pending_approval' && request.auth.uid in incoming().officerUids)
+      );
+      allow update: if isValidId(orgId) && isVerifiedUser() && isValidOrganization(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
+        (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'collegeScope', 'description', 'contactEmail', 'status', 'officerUids', 'approvedByUid', 'updatedAt'])) ||
+        (hasOrgPermission(orgId, 'canManageProfile') && incoming().diff(existing()).affectedKeys().hasOnly(['description', 'contactEmail', 'updatedAt'])) ||
+        (hasOrgPermission(orgId, 'canManageMembers') && incoming().diff(existing()).affectedKeys().hasOnly(['officerUids', 'updatedAt']))
+      );
+      allow delete: if false;
+
+      match /members/{memberUid} {
+        allow get: if isValidId(orgId) && isValidId(memberUid) && isVerifiedUser() && (memberUid == request.auth.uid || isAdmin() || isOrgActiveMember(orgId));
+        allow list: if isVerifiedUser() && (resource.data.uid == request.auth.uid || request.auth.uid in resource.data.orgAdminUids || isSuperAdminEmail());
+        allow create: if isValidId(orgId) && isValidId(memberUid) && isVerifiedUser() && exists(/databases/$(database)/documents/organizations/$(orgId)) && isValidOrgMember(incoming(), orgId, memberUid) && incoming().createdAt == request.time && incoming().updatedAt == request.time && (
+          isAdmin() ||
+          hasOrgPermission(orgId, 'canManageMembers') ||
+          (get(/databases/$(database)/documents/organizations/$(orgId)).data.applicantUid == request.auth.uid && memberUid == request.auth.uid)
+        );
+        allow update: if isValidId(orgId) && isValidId(memberUid) && isVerifiedUser() && isValidOrgMember(incoming(), orgId, memberUid) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['roleTitle', 'status', 'permissions', 'orgAdminUids', 'updatedAt'])) ||
+          (hasOrgPermission(orgId, 'canManageMembers') && incoming().diff(existing()).affectedKeys().hasOnly(['roleTitle', 'status', 'permissions', 'orgAdminUids', 'updatedAt']))
+        );
+        allow delete: if false;
+      }
+    }
+
+    match /feeAssessments/{feeId} {
+      allow get: if isValidId(feeId) && isVerifiedUser();
+      allow list: if isVerifiedUser() && (resource.data.status == 'authorized' || isSuperAdminEmail());
+      allow create: if isValidId(feeId) && isAdmin() && isValidFeeAssessment(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(feeId) && isAdmin() && isValidFeeAssessment(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'amountCentavos', 'isMandatory', 'targetCollege', 'status', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /studentClearances/{clearanceId} {
+      allow get: if isValidId(clearanceId) && isVerifiedUser() && (existing().studentUid == request.auth.uid || isAdmin() || isOrgActiveMember(existing().orgId));
+      allow list: if isVerifiedUser() && (resource.data.studentUid == request.auth.uid || request.auth.uid in resource.data.orgViewerUids || isSuperAdminEmail());
+      allow create: if isValidId(clearanceId) && isVerifiedUser() && isValidStudentClearance(incoming()) && incoming().updatedAt == request.time && exists(/databases/$(database)/documents/feeAssessments/$(incoming().feeId)) && (
+        isAdmin() ||
+        hasOrgPermission(incoming().orgId, 'canRecordCash')
+      );
+      allow update: if isValidId(clearanceId) && isVerifiedUser() && isValidStudentClearance(incoming()) && incoming().updatedAt == request.time && incoming().termId == existing().termId && incoming().studentId == existing().studentId && incoming().feeId == existing().feeId && (
+        (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'txId', 'idempotencyKey', 'paidAt', 'orgViewerUids', 'amountCentavos', 'updatedAt'])) ||
+        (existing().status == 'UNPAID' && incoming().status == 'PAID' && hasOrgPermission(existing().orgId, 'canRecordCash') && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'txId', 'idempotencyKey', 'paidAt', 'orgViewerUids', 'updatedAt']))
+      );
+      allow delete: if false;
+    }
+
+    match /transactions/{txId} {
+      allow get: if isValidId(txId) && isVerifiedUser() && (existing().studentUid == request.auth.uid || isAdmin() || isOrgActiveMember(existing().orgId));
+      allow list: if isVerifiedUser() && (resource.data.studentUid == request.auth.uid || resource.data.collectedByUid == request.auth.uid || request.auth.uid in resource.data.orgViewerUids || isSuperAdminEmail());
+      allow create: if isValidId(txId) && isVerifiedUser() && isValidTransaction(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time && exists(/databases/$(database)/documents/feeAssessments/$(incoming().feeId)) && (
+        isAdmin() ||
+        (hasOrgPermission(incoming().orgId, 'canRecordCash') && incoming().collectedByUid == request.auth.uid && incoming().status in ['PAID', 'NEEDS REVIEW'])
+      );
+      // Terminal state protection: REVERSED is final; only OSR Admin can reverse or resolve conflicts
+      allow update: if isValidId(txId) && isAdmin() && existing().status != 'REVERSED' && isValidTransaction(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'conflictId', 'reversalReason', 'reversedByUid', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /transactionConflicts/{conflictId} {
+      allow get: if isValidId(conflictId) && isVerifiedUser() && (isAdmin() || isOrgActiveMember(existing().orgId));
+      allow list: if isVerifiedUser() && (request.auth.uid in resource.data.orgViewerUids || isSuperAdminEmail());
+      allow create: if isValidId(conflictId) && isVerifiedUser() && isValidConflict(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time && incoming().status == 'OPEN' && (
+        isAdmin() ||
+        hasOrgPermission(incoming().orgId, 'canSyncTransactions')
+      );
+      allow update: if isValidId(conflictId) && isAdmin() && isValidConflict(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && existing().status == 'OPEN' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'resolutionNote', 'resolvedByUid', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isSuperAdminEmail() || (isVerifiedUser() && resource.data.actorUid == request.auth.uid);
+      allow create: if isValidId(logId) && isVerifiedUser() && isValidAuditLog(incoming()) && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId) && isVerifiedUser();
+      allow list: if isVerifiedUser() && (resource.data.category in ['enrollment', 'clearance', 'organization', 'general']);
+      allow create: if isValidId(announcementId) && isVerifiedUser() && isValidAnnouncement(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time && (
+        isAdmin() ||
+        (incoming().authorUid == request.auth.uid && hasOrgPermission(incoming().orgId, 'canPostAnnouncements'))
+      );
+      allow update: if isValidId(announcementId) && isVerifiedUser() && isValidAnnouncement(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
+        (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'category', 'isPinned', 'updatedAt'])) ||
+        (hasOrgPermission(existing().orgId, 'canPostAnnouncements') && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'category', 'updatedAt']))
+      );
+      allow delete: if isValidId(announcementId) && (isAdmin() || hasOrgPermission(existing().orgId, 'canPostAnnouncements'));
+    }
+
+    match /feedback/{feedbackId} {
+      allow get: if isValidId(feedbackId) && isVerifiedUser() && (existing().studentUid == request.auth.uid || isAdmin() || isOrgActiveMember(existing().orgId));
+      allow list: if isVerifiedUser() && (resource.data.studentUid == request.auth.uid || request.auth.uid in resource.data.orgViewerUids || isSuperAdminEmail());
+      allow create: if isValidId(feedbackId) && isVerifiedUser() && isValidFeedback(incoming()) && incoming().studentUid == request.auth.uid && incoming().status == 'open' && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(feedbackId) && isVerifiedUser() && isValidFeedback(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'response', 'respondedByUid', 'updatedAt']) && (
+        isAdmin() ||
+        hasOrgPermission(existing().orgId, 'canManageFeedback')
+      );
+      allow delete: if false;
+    }
+  }
+}
