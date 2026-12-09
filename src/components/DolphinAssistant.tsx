@@ -64,6 +64,15 @@ function parsePartnerDialogue(text: string): PartnerSegment[] {
   return segments.length > 0 ? segments : [{ speaker: 'plain', text }];
 }
 
+function renderAssistantText(text: string) {
+  return text.split(/(\*\*[^*]+\*\*)/g).map((part, index) => {
+    if (part.startsWith('**') && part.endsWith('**')) {
+      return <strong key={index}>{part.slice(2, -2)}</strong>;
+    }
+    return part;
+  });
+}
+
 export function DolphinAssistant({
   appContext,
   hasBottomNav = false,
@@ -391,7 +400,7 @@ export function DolphinAssistant({
                                   {speakerName}
                                 </span>
                               )}
-                              {seg.text}
+                              {renderAssistantText(seg.text)}
                             </div>
                           </motion.div>
                         );

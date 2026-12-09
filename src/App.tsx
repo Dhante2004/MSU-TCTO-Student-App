@@ -1500,7 +1500,11 @@ export default function App() {
                     onClick={() => startDemoMode('student_nur')}
                     className="justify-center min-h-[48px] px-5 py-3 rounded-xl bg-[#03045E] text-white text-sm font-semibold inline-flex items-center gap-2 hover:bg-[#020346] transition-colors"
                   >
-                    <Sparkles className="w-4 h-4 text-pink-300" />
+                    {startingDemo ? (
+                      <RefreshCw className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Sparkles className="w-4 h-4 text-pink-300" />
+                    )}
                     <span>{startingDemo ? 'Loading Demo...' : 'Try Student Demo (No Sign-In)'}</span>
                   </motion.button>
                   <motion.button

@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import type { User } from 'firebase/auth';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Building2,
+  Camera,
   CheckCircle2,
   CreditCard,
   FileCheck2,
   HelpCircle,
   History,
+  LoaderCircle,
   Megaphone,
   MessageSquarePlus,
   QrCode,
@@ -20,6 +22,7 @@ import {
   registerOrUpdateStudentProfile,
   submitStudentFeedback,
 } from '../lib/firestoreService';
+import { uploadProfilePicture } from '../lib/profilePicture';
 import {
   formatPeso,
   type AcademicTerm,
@@ -118,6 +121,10 @@ export function StudentInterface({
   );
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileFeedback, setProfileFeedback] = useState<string | null>(null);
+  const [profilePhotoUrl, setProfilePhotoUrl] = useState(user.photoURL || '');
+  const [uploadingProfilePhoto, setUploadingProfilePhoto] = useState(false);
+  const [profilePhotoFeedback, setProfilePhotoFeedback] = useState<string | null>(null);
+  const profilePhotoInputRef = useRef<HTMLInputElement | null>(null);
 
   // Feedback form state
   const [fbOrgId, setFbOrgId] = useState<string>('OSR');
@@ -146,6 +153,10 @@ export function StudentInterface({
     setFbNotice(null);
     setSelectedProofTx(null);
   }, [user.uid, user.displayName, profile, privateInfo]);
+
+  useEffect(() => {
+    setProfilePhotoUrl(user.photoURL || '');
+  }, [user.uid, user.photoURL]);
 
   useEffect(() => {
     let active = true;
@@ -272,6 +283,34 @@ export function StudentInterface({
       setProfileFeedback(err instanceof Error ? err.message : 'Unable to save profile.');
     } finally {
       setSavingProfile(false);
+    }
+  };
+
+  const handleProfilePhotoChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = '';
+    if (!file) return;
+    if (demoHandlers) {
+      setProfilePhotoFeedback('Sign in with Google to upload a profile picture.');
+      return;
+    }
+    if (!isOnline) {
+      setProfilePhotoFeedback('Connect to the internet to upload a profile picture.');
+      return;
+    }
+
+    setUploadingProfilePhoto(true);
+    setProfilePhotoFeedback(null);
+    try {
+      const photoUrl = await uploadProfilePicture(user, file);
+      setProfilePhotoUrl(photoUrl);
+      setProfilePhotoFeedback('Profile picture updated.');
+    } catch (error) {
+      setProfilePhotoFeedback(
+        error instanceof Error ? error.message : 'Unable to update profile picture.'
+      );
+    } finally {
+      setUploadingProfilePhoto(false);
     }
   };
 
@@ -579,10 +618,17 @@ export function StudentInterface({
                   </p>
                 </div>
                 <img
-                  src="/src/assets/images/student_avatar_sample_1796273708182.jpg"
+                  src={
+                    profilePhotoUrl ||
+                    '/src/assets/images/student_avatar_sample_1796273708182.jpg'
+                  }
                   alt={profile.fullName}
                   referrerPolicy="no-referrer"
                   className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl object-cover border border-white/25 shrink-0"
+                  onError={(event) => {
+                    event.currentTarget.src =
+                      '/src/assets/images/student_avatar_sample_1796273708182.jpg';
+                  }}
                 />
               </div>
 
@@ -1209,6 +1255,68 @@ export function StudentInterface({
             </p>
           </div>
           <form onSubmit={handleSaveProfile} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="sm:col-span-2 flex items-center gap-4 rounded-xl border border-slate-200 dark:border-slate-700 p-4">
+              <img
+                src={
+                  profilePhotoUrl ||
+                  '/src/assets/images/student_avatar_sample_1796273708182.jpg'
+                }
+                alt={`${profile.fullName} profile`}
+                referrerPolicy="no-referrer"
+                className="w-16 h-16 rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+                onError={(event) => {
+                  event.currentTarget.src =
+                    '/src/assets/images/student_avatar_sample_1796273708182.jpg';
+                }}
+              />
+              <div className="min-w-0 space-y-1.5">
+                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  Profile picture
+                </p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  JPG, PNG, or WebP. Images are optimized before upload.
+                </p>
+                <input
+                  ref={profilePhotoInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="sr-only"
+                  onChange={handleProfilePhotoChange}
+                  disabled={uploadingProfilePhoto || Boolean(demoHandlers) || !isOnline}
+                />
+                <button
+                  type="button"
+                  onClick={() => profilePhotoInputRef.current?.click()}
+                  disabled={uploadingProfilePhoto || Boolean(demoHandlers) || !isOnline}
+                  aria-busy={uploadingProfilePhoto}
+                  className="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-[#03045E] px-3 py-2 text-xs font-semibold text-white hover:bg-[#020346] disabled:opacity-50"
+                >
+                  {uploadingProfilePhoto ? (
+                    <>
+                      <LoaderCircle className="h-4 w-4 animate-spin" />
+                      Uploading picture...
+                    </>
+                  ) : (
+                    <>
+                      <Camera className="h-4 w-4" />
+                      {profilePhotoUrl ? 'Update picture' : 'Upload picture'}
+                    </>
+                  )}
+                </button>
+                <p
+                  role="status"
+                  aria-live="polite"
+                  className="min-h-4 text-xs text-[#61063B] dark:text-pink-300"
+                >
+                  {profilePhotoFeedback ||
+                    (demoHandlers
+                      ? 'Profile picture uploads require a signed-in account.'
+                      : !isOnline
+                      ? 'Connect to upload a profile picture.'
+                      : '')}
+                </p>
+              </div>
+            </div>
             <label className="space-y-1">
               <span className="text-xs font-medium text-slate-700 dark:text-slate-300">Student ID</span>
               <input
@@ -1282,9 +1390,17 @@ export function StudentInterface({
               <button
                 type="submit"
                 disabled={savingProfile || !isOnline}
+                aria-busy={savingProfile}
                 className="w-full sm:w-auto min-h-[48px] sm:min-h-[44px] px-5 py-2.5 rounded-xl bg-[#03045E] text-white text-sm font-semibold hover:bg-[#020346] active:scale-[0.98] disabled:opacity-50 transition-all"
               >
-                {savingProfile ? 'Saving...' : 'Save Profile Changes'}
+                {savingProfile ? (
+                  <span className="inline-flex items-center gap-2">
+                    <LoaderCircle className="h-4 w-4 animate-spin" />
+                    Saving...
+                  </span>
+                ) : (
+                  'Save Profile Changes'
+                )}
               </button>
             </div>
           </form>
